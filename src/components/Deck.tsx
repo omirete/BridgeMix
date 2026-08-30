@@ -1,7 +1,6 @@
 import { useId, useState, useRef } from 'react'
 import type { AudioEngineControls, LoopLength } from '../hooks/useAudioEngine'
 import { EQ } from './EQ'
-import { Waveform } from './Waveform'
 import './Deck.css'
 
 interface DeckProps {
@@ -125,19 +124,6 @@ export function Deck({ title, accentColor, engine, otherDeckBpm, onSync }: DeckP
 
       {engine.error !== null ? <p className="deck-error">{engine.error}</p> : null}
 
-      <Waveform
-        data={engine.waveform}
-        duration={engine.duration}
-        currentTime={engine.currentTime}
-        cuePoints={engine.cuePoints}
-        loopRegion={engine.loopRegion}
-        accentColor={accentColor}
-        disabled={!engine.isLoaded}
-        onSeek={(time: number) => {
-          void engine.seek(time)
-        }}
-      />
-
       <div className="deck-transport-row">
         <button
           type="button"
@@ -149,6 +135,26 @@ export function Deck({ title, accentColor, engine, otherDeckBpm, onSync }: DeckP
           aria-label={engine.isPlaying ? `Pause deck ${title}` : `Play deck ${title}`}
         >
           {engine.isPlaying ? 'Pause' : 'Play'}
+        </button>
+        <button
+          type="button"
+          className="nudge-button"
+          onClick={() => { void engine.nudge(-0.04) }}
+          disabled={!engine.isLoaded}
+          aria-label={`Nudge deck ${title} backward`}
+          title="Nudge back ~40 ms to shift phase"
+        >
+          ◄
+        </button>
+        <button
+          type="button"
+          className="nudge-button"
+          onClick={() => { void engine.nudge(0.04) }}
+          disabled={!engine.isLoaded}
+          aria-label={`Nudge deck ${title} forward`}
+          title="Nudge forward ~40 ms to shift phase"
+        >
+          ►
         </button>
         <button
           type="button"

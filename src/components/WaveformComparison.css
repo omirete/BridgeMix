@@ -1,0 +1,82 @@
+.waveform-comparison {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.waveform-comparison-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.waveform-comparison-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--color-text-primary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.waveform-comparison-hint {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.waveform-comparison-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.waveform-comparison-label {
+  width: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-radius: 4px;
+  padding: 4px 0;
+}
+
+.deck-a-label {
+  color: #00b4d8;
+  background: rgba(0, 180, 216, 0.12);
+}
+
+.deck-b-label {
+  color: #f77f00;
+  background: rgba(247, 127, 0, 0.12);
+}
+
+.waveform-comparison-track {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Remove the card chrome from embedded waveforms — they already sit inside the panel */
+.waveform-comparison-track .waveform-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.waveform-comparison-track .waveform-canvas {
+  height: 80px;
+}
+
+.waveform-comparison-divider {
+  height: 1px;
+  background: var(--color-border);
+  margin: 10px 34px;
+}

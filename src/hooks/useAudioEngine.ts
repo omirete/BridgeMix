@@ -65,6 +65,8 @@ export interface AudioEngineControls extends AudioEngineState {
   setEqBand: (band: EQBand, value: number) => void
   setGain: (value: number) => void
   syncToTargetBpm: (targetBpm: number | null) => Promise<boolean>
+  /** Shift playback position by `deltaSeconds` — positive = forward, negative = backward. */
+  nudge: (deltaSeconds: number) => Promise<void>
 }
 
 const AUDIO_FILE_TYPES = new Set([
@@ -651,6 +653,16 @@ export function useAudioEngine({
     [resolvedBpm, setTempoPercent],
   )
 
+  const nudge = useCallback(
+    async (deltaSeconds: number): Promise<void> => {
+      const activeBuffer = bufferRef.current
+      if (activeBuffer === null) return
+      const nextTime = clamp(getCurrentTime() + deltaSeconds, 0, activeBuffer.duration)
+      await seek(nextTime)
+    },
+    [getCurrentTime, seek],
+  )
+
   const loadFile = useCallback(
     async (file: File): Promise<void> => {
       // 1. Ensure AudioContext exists & is running — called synchronously
@@ -802,5 +814,6 @@ export function useAudioEngine({
     setEqBand,
     setGain,
     syncToTargetBpm,
+    nudge,
   }
 }

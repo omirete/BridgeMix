@@ -81,9 +81,30 @@
 
 .deck-transport-row {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.nudge-button {
+  padding: 7px 10px;
+  background: transparent;
+  border: 1px solid var(--deck-accent, var(--color-border));
+  color: var(--deck-accent, var(--color-text-secondary));
+  border-radius: 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.12s;
+  line-height: 1;
+}
+
+.nudge-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--deck-accent, #888) 15%, transparent);
+}
+
+.nudge-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .time-readout {

@@ -4,6 +4,7 @@ import { BeginnerGuide } from './components/BeginnerGuide'
 import { Crossfader } from './components/Crossfader'
 import { Deck } from './components/Deck'
 import { TransitionGuide } from './components/TransitionGuide'
+import { WaveformComparison } from './components/WaveformComparison'
 import { useAppContext } from './context/AppContext'
 import { useAudioEngine } from './hooks/useAudioEngine'
 
@@ -244,6 +245,8 @@ function App(): JSX.Element {
           onSync={() => { void deckBEngine.syncToTargetBpm(deckAEngine.effectiveBpm) }}
         />
       </main>
+
+      <WaveformComparison engineA={deckAEngine} engineB={deckBEngine} />
 
       <footer className="app-footer">
         <div>
