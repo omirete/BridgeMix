@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, useRef } from 'react'
 import type { AudioEngineControls, LoopLength } from '../hooks/useAudioEngine'
 import { EQ } from './EQ'
 import { Waveform } from './Waveform'
@@ -12,6 +12,12 @@ interface DeckProps {
   onSync: () => void
 }
 
+const SAMPLE_TRACKS = [
+  { label: 'Groove 120 BPM', url: '/samples/groove-120bpm.wav' },
+  { label: 'Chill 90 BPM',   url: '/samples/chill-90bpm.wav'  },
+  { label: 'Hype 140 BPM',   url: '/samples/hype-140bpm.wav'  },
+] as const
+
 const LOOP_OPTIONS: LoopLength[] = [0, 4, 8, 16]
 
 const formatTime = (value: number): string => {
@@ -24,12 +30,23 @@ const formatTime = (value: number): string => {
 export function Deck({ title, accentColor, engine, otherDeckBpm, onSync }: DeckProps): JSX.Element {
   const fileInputId = useId()
   const [isDragging, setIsDragging] = useState<boolean>(false)
+  const [samplesOpen, setSamplesOpen] = useState<boolean>(false)
+  const samplesRef = useRef<HTMLDivElement>(null)
 
   const handleFile = async (file: File | undefined): Promise<void> => {
     if (file === undefined) {
       return
     }
 
+    await engine.loadFile(file)
+  }
+
+  const loadSample = async (url: string): Promise<void> => {
+    setSamplesOpen(false)
+    const response = await fetch(url)
+    const blob = await response.blob()
+    const name = url.split('/').pop() ?? 'sample.wav'
+    const file = new File([blob], name, { type: blob.type || 'audio/wav' })
     await engine.loadFile(file)
   }
 
@@ -75,6 +92,36 @@ export function Deck({ title, accentColor, engine, otherDeckBpm, onSync }: DeckP
         <span className="dropzone-title">Drop MP3, WAV, M4A, or OGG</span>
         <span className="dropzone-subtitle">or click to browse from your device</span>
       </label>
+
+      <div className="samples-picker" ref={samplesRef}>
+        <button
+          className="samples-toggle"
+          onClick={() => { setSamplesOpen((o) => !o) }}
+          aria-haspopup="listbox"
+          aria-expanded={samplesOpen}
+          type="button"
+        >
+          🎵 Load Sample Track
+        </button>
+        {samplesOpen && (
+          <ul className="samples-menu" role="listbox" aria-label="Sample tracks">
+            {SAMPLE_TRACKS.map((track) => (
+              <li
+                key={track.url}
+                role="option"
+                aria-selected={false}
+                className="samples-item"
+                onClick={() => { void loadSample(track.url) }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') void loadSample(track.url) }}
+                tabIndex={0}
+              >
+                {track.label}
+                <span className="samples-item-hint">CC0 — synthetic</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {engine.error !== null ? <p className="deck-error">{engine.error}</p> : null}
 
