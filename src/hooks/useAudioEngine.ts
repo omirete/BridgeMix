@@ -15,6 +15,13 @@ export interface AudioEngineOptions {
   audioContext: AudioContext | null
   outputNode: GainNode | null
   onTrackRegistration?: (track: SessionTrack) => void
+  /**
+   * Called synchronously within a user-gesture handler before any await.
+   * Must create or resume the AudioContext and return the live context +
+   * the correct crossfader output GainNode for this deck.
+   * The engine uses these values immediately (before React re-renders).
+   */
+  onEnsureContext?: () => { context: AudioContext; outputNode: GainNode } | null
 }
 
 export interface AudioEngineState {
@@ -136,6 +143,7 @@ export function useAudioEngine({
   audioContext,
   outputNode,
   onTrackRegistration,
+  onEnsureContext,
 }: AudioEngineOptions): AudioEngineControls {
   const [fileName, setFileName] = useState<string>('')
   const [buffer, setBuffer] = useState<AudioBuffer | null>(null)
@@ -155,6 +163,25 @@ export function useAudioEngine({
   const [trackId, setTrackId] = useState<string | null>(null)
 
   const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const onEnsureContextRef = useRef<
+    (() => { context: AudioContext; outputNode: GainNode } | null) | undefined
+  >(onEnsureContext)
+  // Live refs so callbacks always see the current context/output without
+  // waiting for a React re-render after lazy init.
+  const audioContextRef = useRef<AudioContext | null>(audioContext)
+  const outputNodeRef = useRef<GainNode | null>(outputNode)
+
+  useEffect(() => {
+    onEnsureContextRef.current = onEnsureContext
+  }, [onEnsureContext])
+
+  useEffect(() => {
+    audioContextRef.current = audioContext
+  }, [audioContext])
+
+  useEffect(() => {
+    outputNodeRef.current = outputNode
+  }, [outputNode])
   const lowFilterRef = useRef<BiquadFilterNode | null>(null)
   const midFilterRef = useRef<BiquadFilterNode | null>(null)
   const highFilterRef = useRef<BiquadFilterNode | null>(null)
@@ -194,12 +221,15 @@ export function useAudioEngine({
       return 0
     }
 
-    if (!isPlayingRef.current || audioContext === null) {
+    // Use the ref so this always reflects the live context even before a
+    // React re-render propagates the new audioContext prop.
+    const ctx = audioContextRef.current
+    if (!isPlayingRef.current || ctx === null) {
       return clamp(offsetRef.current, 0, activeBuffer.duration)
     }
 
     const elapsedSeconds =
-      (audioContext.currentTime - startContextTimeRef.current) * playbackRateRef.current
+      (ctx.currentTime - startContextTimeRef.current) * playbackRateRef.current
     let nextTime = startedOffsetRef.current + elapsedSeconds
     const activeLoopRegion = loopRegionRef.current
 
@@ -215,7 +245,9 @@ export function useAudioEngine({
     }
 
     return clamp(nextTime, 0, activeBuffer.duration)
-  }, [audioContext])
+  // audioContextRef is a stable ref object; no need to list it as a dep.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     bufferRef.current = buffer
@@ -229,56 +261,81 @@ export function useAudioEngine({
     loopRegionRef.current = loopRegion
   }, [loopRegion])
 
+  // Builds (or re-builds) the EQ + gain + panner signal chain.
+  // Called imperatively when onEnsureContext first provides a live context
+  // (before React re-renders), and also from the useEffect below whenever
+  // the audioContext / outputNode props update.
+  const buildFilterChain = useCallback(
+    (ctx: AudioContext, out: GainNode): void => {
+      // Tear down any existing chain first.
+      sourceRef.current?.disconnect()
+      lowFilterRef.current?.disconnect()
+      midFilterRef.current?.disconnect()
+      highFilterRef.current?.disconnect()
+      deckGainRef.current?.disconnect()
+      pannerRef.current?.disconnect()
+
+      const lowFilter = ctx.createBiquadFilter()
+      lowFilter.type = 'lowshelf'
+      lowFilter.frequency.value = 320
+
+      const midFilter = ctx.createBiquadFilter()
+      midFilter.type = 'peaking'
+      midFilter.frequency.value = 1100
+      midFilter.Q.value = 0.9
+
+      const highFilter = ctx.createBiquadFilter()
+      highFilter.type = 'highshelf'
+      highFilter.frequency.value = 3200
+
+      const deckGainNode = ctx.createGain()
+      deckGainNode.gain.value = gain
+
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = deckId === 'A' ? -0.06 : 0.06
+
+      lowFilter.connect(midFilter)
+      midFilter.connect(highFilter)
+      highFilter.connect(deckGainNode)
+      deckGainNode.connect(panner)
+      panner.connect(out)
+
+      lowFilterRef.current = lowFilter
+      midFilterRef.current = midFilter
+      highFilterRef.current = highFilter
+      deckGainRef.current = deckGainNode
+      pannerRef.current = panner
+    },
+    // gain and deckId are stable during a session; intentionally not including
+    // them to keep this referentially stable as a callback used in effects.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [deckId],
+  )
+
   useEffect(() => {
     if (audioContext === null || outputNode === null) {
       return undefined
     }
 
-    const lowFilter = audioContext.createBiquadFilter()
-    lowFilter.type = 'lowshelf'
-    lowFilter.frequency.value = 320
-
-    const midFilter = audioContext.createBiquadFilter()
-    midFilter.type = 'peaking'
-    midFilter.frequency.value = 1100
-    midFilter.Q.value = 0.9
-
-    const highFilter = audioContext.createBiquadFilter()
-    highFilter.type = 'highshelf'
-    highFilter.frequency.value = 3200
-
-    const deckGainNode = audioContext.createGain()
-    deckGainNode.gain.value = gain
-
-    const panner = audioContext.createStereoPanner()
-    panner.pan.value = deckId === 'A' ? -0.06 : 0.06
-
-    lowFilter.connect(midFilter)
-    midFilter.connect(highFilter)
-    highFilter.connect(deckGainNode)
-    deckGainNode.connect(panner)
-    panner.connect(outputNode)
-
-    lowFilterRef.current = lowFilter
-    midFilterRef.current = midFilter
-    highFilterRef.current = highFilter
-    deckGainRef.current = deckGainNode
-    pannerRef.current = panner
+    // Update live refs so all async callbacks see the latest values.
+    audioContextRef.current = audioContext
+    outputNodeRef.current = outputNode
+    buildFilterChain(audioContext, outputNode)
 
     return () => {
       sourceRef.current?.disconnect()
-      lowFilter.disconnect()
-      midFilter.disconnect()
-      highFilter.disconnect()
-      deckGainNode.disconnect()
-      panner.disconnect()
+      lowFilterRef.current?.disconnect()
+      midFilterRef.current?.disconnect()
+      highFilterRef.current?.disconnect()
+      deckGainRef.current?.disconnect()
+      pannerRef.current?.disconnect()
       lowFilterRef.current = null
       midFilterRef.current = null
       highFilterRef.current = null
       deckGainRef.current = null
       pannerRef.current = null
     }
-  }, [audioContext, deckId, outputNode])
+  }, [audioContext, buildFilterChain, outputNode])
 
   const stopAnimationLoop = useCallback((): void => {
     if (animationFrameRef.current !== null) {
@@ -306,12 +363,6 @@ export function useAudioEngine({
     sourceRef.current = null
   }, [])
 
-  const ensureAudioContext = useCallback(async (): Promise<void> => {
-    if (audioContext !== null && audioContext.state === 'suspended') {
-      await audioContext.resume()
-    }
-  }, [audioContext])
-
   const startAnimationLoop = useCallback((): void => {
     stopAnimationLoop()
 
@@ -325,8 +376,22 @@ export function useAudioEngine({
 
   const startPlayback = useCallback(
     async (requestedStartTime?: number): Promise<void> => {
+      // 1. Ensure the AudioContext exists and is running — call synchronously
+      //    within the user-gesture stack before any await.
+      const ensured = onEnsureContextRef.current?.()
+      if (ensured !== undefined && ensured !== null) {
+        // Update live refs immediately so we don't wait for a React re-render.
+        audioContextRef.current = ensured.context
+        outputNodeRef.current = ensured.outputNode
+        // Build the filter chain now if it hasn't been set up yet.
+        if (lowFilterRef.current === null) {
+          buildFilterChain(ensured.context, ensured.outputNode)
+        }
+      }
+
+      const ctx = audioContextRef.current
       if (
-        audioContext === null ||
+        ctx === null ||
         bufferRef.current === null ||
         lowFilterRef.current === null ||
         bufferRef.current.duration === 0
@@ -334,7 +399,11 @@ export function useAudioEngine({
         return
       }
 
-      await ensureAudioContext()
+      // 2. Await the resume so the context is actually running before we
+      //    schedule audio — avoids silent playback on a suspended context.
+      if (ctx.state === 'suspended') {
+        await ctx.resume()
+      }
 
       const activeBuffer = bufferRef.current
       const nextStartTime = clamp(
@@ -342,7 +411,7 @@ export function useAudioEngine({
         0,
         activeBuffer.duration,
       )
-      const source = audioContext.createBufferSource()
+      const source = ctx.createBufferSource()
       source.buffer = activeBuffer
       source.playbackRate.value = playbackRateRef.current
 
@@ -372,12 +441,12 @@ export function useAudioEngine({
       sourceRef.current = source
       startedOffsetRef.current = nextStartTime
       offsetRef.current = nextStartTime
-      startContextTimeRef.current = audioContext.currentTime
+      startContextTimeRef.current = ctx.currentTime
       isPlayingRef.current = true
       setIsPlaying(true)
       startAnimationLoop()
     },
-    [audioContext, ensureAudioContext, startAnimationLoop, stopAnimationLoop],
+    [buildFilterChain, startAnimationLoop, stopAnimationLoop],
   )
 
   const restartPlayback = useCallback(
@@ -416,6 +485,9 @@ export function useAudioEngine({
       return
     }
 
+    // startPlayback calls onEnsureContext synchronously at its top, so this
+    // call chain satisfies browser autoplay policy as long as play() itself
+    // is called from a user-gesture handler.
     await startPlayback(offsetRef.current)
   }, [startPlayback])
 
@@ -560,10 +632,10 @@ export function useAudioEngine({
     const nextGain = clamp(value, 0, 1.5)
     setGainState(nextGain)
 
-    if (deckGainRef.current !== null && audioContext !== null) {
-      deckGainRef.current.gain.setTargetAtTime(nextGain, audioContext.currentTime, 0.02)
+    if (deckGainRef.current !== null && audioContextRef.current !== null) {
+      deckGainRef.current.gain.setTargetAtTime(nextGain, audioContextRef.current.currentTime, 0.02)
     }
-  }, [audioContext])
+  }, [])
 
   const syncToTargetBpm = useCallback(
     async (targetBpm: number | null): Promise<boolean> => {
@@ -581,12 +653,24 @@ export function useAudioEngine({
 
   const loadFile = useCallback(
     async (file: File): Promise<void> => {
+      // 1. Ensure AudioContext exists & is running — called synchronously
+      //    within the user gesture before any async work.
+      const ensured = onEnsureContextRef.current?.()
+      if (ensured !== undefined && ensured !== null) {
+        audioContextRef.current = ensured.context
+        outputNodeRef.current = ensured.outputNode
+        if (lowFilterRef.current === null) {
+          buildFilterChain(ensured.context, ensured.outputNode)
+        }
+      }
+
       if (!AUDIO_FILE_TYPES.has(file.type) && file.type !== '') {
         setError('Unsupported audio format. Load MP3, WAV, M4A, or OGG files.')
         return
       }
 
-      if (audioContext === null) {
+      const ctx = audioContextRef.current
+      if (ctx === null) {
         setError('Web Audio is unavailable in this browser.')
         return
       }
@@ -608,7 +692,7 @@ export function useAudioEngine({
 
       try {
         const fileBuffer = await readFileAsArrayBuffer(file)
-        const decodedBuffer = await audioContext.decodeAudioData(fileBuffer.slice(0))
+        const decodedBuffer = await ctx.decodeAudioData(fileBuffer.slice(0))
         setFileName(file.name)
         setBuffer(decodedBuffer)
         setWaveform(createWaveform(decodedBuffer))
@@ -626,15 +710,10 @@ export function useAudioEngine({
         setIsLoading(false)
       }
     },
-    [audioContext, pause],
+    [buildFilterChain, pause],
   )
 
-  useEffect(() => {
-    if (outputNode !== null && pannerRef.current !== null) {
-      pannerRef.current.disconnect()
-      pannerRef.current.connect(outputNode)
-    }
-  }, [outputNode])
+  // No separate outputNode-reconnect effect needed; buildFilterChain handles it.
 
   useEffect(() => {
     if (trackId === null || fileName === '' || onTrackRegistration === undefined) {

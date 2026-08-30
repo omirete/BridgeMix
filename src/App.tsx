@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { BeginnerGuide } from './components/BeginnerGuide'
 import { Crossfader } from './components/Crossfader'
@@ -17,22 +17,17 @@ interface AudioNodeBundle {
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max)
 
-const createAudioBundle = (): AudioNodeBundle | null => {
-  if (typeof window === 'undefined') {
-    return null
-  }
+// Create audio infrastructure lazily on first user gesture.
+// Browsers (Chrome, Safari) require AudioContext to be created OR resumed
+// within a user-gesture handler; doing it at module / component init time
+// produces a suspended context that can't be un-suspended reliably.
+const buildAudioBundle = (): AudioNodeBundle | null => {
+  if (typeof window === 'undefined') return null
+  const w = window as Window & typeof globalThis & { webkitAudioContext?: new () => AudioContext }
+  const Ctor = window.AudioContext ?? w.webkitAudioContext
+  if (Ctor === undefined) return null
 
-  const prefixedWindow = window as Window &
-    typeof globalThis & {
-      webkitAudioContext?: new () => AudioContext
-    }
-  const AudioContextCtor = window.AudioContext ?? prefixedWindow.webkitAudioContext
-
-  if (AudioContextCtor === undefined) {
-    return null
-  }
-
-  const context = new AudioContextCtor()
+  const context = new Ctor()
   const master = context.createGain()
   const deckA = context.createGain()
   const deckB = context.createGain()
@@ -40,7 +35,6 @@ const createAudioBundle = (): AudioNodeBundle | null => {
   deckA.connect(master)
   deckB.connect(master)
   master.connect(context.destination)
-
   return { context, master, deckA, deckB }
 }
 
@@ -59,27 +53,54 @@ function App(): JSX.Element {
     setTransitionSteps,
   } = useAppContext()
 
-  const [audioBundle] = useState<AudioNodeBundle | null>(() => createAudioBundle())
+  // Bundle starts null; created on the first user gesture so the AudioContext
+  // is born inside the gesture and starts in "running" state.
+  const [audioBundle, setAudioBundle] = useState<AudioNodeBundle | null>(null)
+  const audioBundleRef = useRef<AudioNodeBundle | null>(null)
+
+  // Must be called synchronously (no await before it) inside every user-gesture
+  // Must be called synchronously inside every user-gesture handler that touches
+  // audio. Creates the AudioContext on first call (so it starts "running"),
+  // or resumes it if suspended. Returns the live context + deck output node.
+  const makeEnsureForDeck = useCallback(
+    (deckKey: 'deckA' | 'deckB') =>
+      (): { context: AudioContext; outputNode: GainNode } | null => {
+        let bundle = audioBundleRef.current
+        if (bundle === null) {
+          bundle = buildAudioBundle()
+          if (bundle === null) return null
+          audioBundleRef.current = bundle
+          setAudioBundle(bundle)
+        } else if (bundle.context.state === 'suspended') {
+          // Fire resume() synchronously so the browser's gesture policy is
+          // satisfied before any await in the async callers.
+          void bundle.context.resume()
+        }
+        return { context: bundle.context, outputNode: bundle[deckKey] }
+      },
+    [],
+  )
+
   const deckAEngine = useAudioEngine({
     deckId: 'A',
     audioContext: audioBundle?.context ?? null,
     outputNode: audioBundle?.deckA ?? null,
     onTrackRegistration: registerTrack,
+    onEnsureContext: makeEnsureForDeck('deckA'),
   })
   const deckBEngine = useAudioEngine({
     deckId: 'B',
     audioContext: audioBundle?.context ?? null,
     outputNode: audioBundle?.deckB ?? null,
     onTrackRegistration: registerTrack,
+    onEnsureContext: makeEnsureForDeck('deckB'),
   })
 
   useEffect(() => {
     return () => {
-      if (audioBundle !== null) {
-        void audioBundle.context.close()
-      }
+      void audioBundleRef.current?.context.close()
     }
-  }, [audioBundle])
+  }, [])
 
   const mixerGains = useMemo(() => {
     const position = (crossfader + 1) / 2
@@ -90,14 +111,12 @@ function App(): JSX.Element {
   }, [crossfader])
 
   useEffect(() => {
-    if (audioBundle === null) {
-      return
-    }
-
-    const now = audioBundle.context.currentTime
-    audioBundle.deckA.gain.setTargetAtTime(mixerGains.gainA, now, 0.02)
-    audioBundle.deckB.gain.setTargetAtTime(mixerGains.gainB, now, 0.02)
-    audioBundle.master.gain.setTargetAtTime(masterVolume, now, 0.02)
+    const bundle = audioBundleRef.current
+    if (bundle === null) return
+    const now = bundle.context.currentTime
+    bundle.deckA.gain.setTargetAtTime(mixerGains.gainA, now, 0.02)
+    bundle.deckB.gain.setTargetAtTime(mixerGains.gainB, now, 0.02)
+    bundle.master.gain.setTargetAtTime(masterVolume, now, 0.02)
   }, [audioBundle, masterVolume, mixerGains])
 
   const prepareTransition = useCallback(async (): Promise<void> => {
@@ -118,36 +137,28 @@ function App(): JSX.Element {
       const isFormField =
         target instanceof HTMLElement &&
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-
-      if (isFormField) {
-        return
-      }
+      if (isFormField) return
 
       if (event.key === 'a' || event.key === 'A') {
         event.preventDefault()
         void deckAEngine.togglePlayback()
       }
-
       if (event.key === 'l' || event.key === 'L') {
         event.preventDefault()
         void deckBEngine.togglePlayback()
       }
-
       if (event.key === 's' || event.key === 'S') {
         event.preventDefault()
         void prepareTransition()
       }
-
       if (event.key === '?') {
         event.preventDefault()
         toggleGuide()
       }
-
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
         setCrossfader(clamp(crossfader - 0.1, -1, 1))
       }
-
       if (event.key === 'ArrowRight') {
         event.preventDefault()
         setCrossfader(clamp(crossfader + 0.1, -1, 1))
@@ -155,9 +166,7 @@ function App(): JSX.Element {
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
+    return () => { window.removeEventListener('keydown', handleKeyDown) }
   }, [crossfader, deckAEngine, deckBEngine, prepareTransition, setCrossfader, toggleGuide])
 
   const subtitle =
@@ -190,7 +199,9 @@ function App(): JSX.Element {
         </div>
       </header>
 
-      {audioBundle === null ? (
+      {typeof window !== 'undefined' &&
+       window.AudioContext === undefined &&
+       (window as Window & { webkitAudioContext?: unknown }).webkitAudioContext === undefined ? (
         <div className="browser-warning">
           Web Audio API is unavailable here. Try the latest Chrome, Edge, Safari, or Firefox.
         </div>
@@ -202,9 +213,7 @@ function App(): JSX.Element {
           accentColor="#00b4d8"
           engine={deckAEngine}
           otherDeckBpm={deckBEngine.effectiveBpm}
-          onSync={() => {
-            void deckAEngine.syncToTargetBpm(deckBEngine.effectiveBpm)
-          }}
+          onSync={() => { void deckAEngine.syncToTargetBpm(deckBEngine.effectiveBpm) }}
         />
 
         <aside className="mixer-column">
@@ -223,9 +232,7 @@ function App(): JSX.Element {
             currentTrackIds={[deckAEngine.trackId ?? '', deckBEngine.trackId ?? '']}
             loadedTracks={loadedTracks}
             transitionSteps={transitionSteps}
-            onPrepareTransition={() => {
-              void prepareTransition()
-            }}
+            onPrepareTransition={() => { void prepareTransition() }}
           />
         </aside>
 
@@ -234,9 +241,7 @@ function App(): JSX.Element {
           accentColor="#f77f00"
           engine={deckBEngine}
           otherDeckBpm={deckAEngine.effectiveBpm}
-          onSync={() => {
-            void deckBEngine.syncToTargetBpm(deckAEngine.effectiveBpm)
-          }}
+          onSync={() => { void deckBEngine.syncToTargetBpm(deckAEngine.effectiveBpm) }}
         />
       </main>
 
