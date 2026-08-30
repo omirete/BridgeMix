@@ -1,0 +1,150 @@
+:root {
+  --color-background: #0d0d0f;
+  --color-surface: #1a1a1f;
+  --color-surface-raised: #22222a;
+  --color-border: #2a2a35;
+  --color-text-primary: #e0e0e8;
+  --color-text-secondary: #8888a0;
+  --color-accent-a: #00b4d8;
+  --color-accent-b: #f77f00;
+  --color-success: #06d6a0;
+  --color-warning: #ffd166;
+  --color-error: #ef233c;
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.2);
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: var(--color-text-primary);
+  background: radial-gradient(circle at top, #151520 0%, var(--color-background) 55%);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--color-background);
+  color: var(--color-text-primary);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+input[type='range'] {
+  width: 100%;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.secondary-button,
+.primary-button {
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.primary-button {
+  background: linear-gradient(135deg, var(--deck-accent, var(--color-accent-a)), rgba(255, 255, 255, 0.08));
+  color: #071015;
+}
+
+.secondary-button {
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--color-text-primary);
+}
+
+.secondary-button:hover,
+.primary-button:hover,
+.help-button:hover,
+.loop-chip:hover,
+.prepare-button:hover,
+.waveform-surface:hover {
+  transform: translateY(-1px);
+}
+
+.secondary-button:disabled,
+.primary-button:disabled,
+.help-button:disabled,
+.loop-chip:disabled,
+.prepare-button:disabled,
+.waveform-surface:disabled {
+  cursor: not-allowed;
+  transform: none;
+  opacity: 0.5;
+}
+
+.section-title-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.section-title-row h3,
+.section-title-row h4 {
+  color: var(--color-text-primary);
+}
+
+.section-hint,
+.metric-label,
+small {
+  color: var(--color-text-secondary);
+  font-size: 0.86rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

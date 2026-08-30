@@ -1,0 +1,84 @@
+.transition-guide-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.empty-note,
+.transition-summary,
+.transition-key-note,
+.transition-steps-list,
+.bridge-card p {
+  color: var(--color-text-secondary);
+}
+
+.score-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  border: 1px solid currentColor;
+}
+
+.score-excellent {
+  color: var(--color-success);
+}
+
+.score-good {
+  color: var(--color-accent-a);
+}
+
+.score-fair {
+  color: var(--color-warning);
+}
+
+.score-poor {
+  color: var(--color-error);
+}
+
+.transition-score-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.transition-score-row > div,
+.bridge-card,
+.prepared-steps {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.transition-score-row strong {
+  font-size: 1.25rem;
+  color: var(--color-text-primary);
+}
+
+.transition-steps-list,
+.prepared-steps ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 8px;
+}
+
+.prepare-button {
+  border-radius: 16px;
+  padding: 0.95rem 1rem;
+  background: linear-gradient(135deg, var(--color-accent-a), var(--color-accent-b));
+  color: #081114;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.prepared-steps h4,
+.bridge-card h4 {
+  color: var(--color-text-primary);
+}

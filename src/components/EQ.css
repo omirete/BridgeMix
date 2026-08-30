@@ -1,0 +1,33 @@
+.eq-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.eq-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.eq-band {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.eq-band strong {
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 480px) {
+  .eq-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

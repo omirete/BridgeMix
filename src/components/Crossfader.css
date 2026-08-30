@@ -1,0 +1,38 @@
+.crossfader-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.crossfader-meter-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.channel-meter {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.channel-meter strong {
+  font-size: 1.3rem;
+}
+
+.crossfader-control {
+  display: grid;
+  gap: 10px;
+  color: var(--color-text-secondary);
+}
+
+.crossfader-control strong {
+  color: var(--color-text-primary);
+}
