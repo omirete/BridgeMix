@@ -7,8 +7,6 @@ interface DeckProps {
   title: string
   accentColor: string
   engine: AudioEngineControls
-  otherDeckBpm: number | null
-  onSync: () => void
 }
 
 const SAMPLE_TRACKS = [
@@ -26,7 +24,7 @@ const formatTime = (value: number): string => {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
-export function Deck({ title, accentColor, engine, otherDeckBpm, onSync }: DeckProps): JSX.Element {
+export function Deck({ title, accentColor, engine }: DeckProps): JSX.Element {
   const fileInputId = useId()
   const [isDragging, setIsDragging] = useState<boolean>(false)
   const [samplesOpen, setSamplesOpen] = useState<boolean>(false)
@@ -155,15 +153,6 @@ export function Deck({ title, accentColor, engine, otherDeckBpm, onSync }: DeckP
           title="Nudge forward ~40 ms to shift phase"
         >
           ►
-        </button>
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={onSync}
-          disabled={!engine.isLoaded || otherDeckBpm === null}
-          aria-label={`Beat sync deck ${title}`}
-        >
-          Beat Sync
         </button>
         <div className="time-readout">
           <strong>{formatTime(engine.currentTime)}</strong>

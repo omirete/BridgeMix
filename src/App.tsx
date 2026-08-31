@@ -213,8 +213,6 @@ function App(): JSX.Element {
           title="A"
           accentColor="#00b4d8"
           engine={deckAEngine}
-          otherDeckBpm={deckBEngine.effectiveBpm}
-          onSync={() => { void deckAEngine.syncToTargetBpm(deckBEngine.effectiveBpm) }}
         />
 
         <aside className="mixer-column">
@@ -223,8 +221,12 @@ function App(): JSX.Element {
             masterVolume={masterVolume}
             gainA={mixerGains.gainA}
             gainB={mixerGains.gainB}
+            bpmA={deckAEngine.effectiveBpm}
+            bpmB={deckBEngine.effectiveBpm}
+            canSync={deckAEngine.effectiveBpm !== null && deckBEngine.isLoaded}
             onCrossfaderChange={setCrossfader}
             onMasterVolumeChange={setMasterVolume}
+            onSyncBtoA={() => { void deckBEngine.syncToTargetBpm(deckAEngine.effectiveBpm) }}
           />
 
           <TransitionGuide
@@ -241,8 +243,6 @@ function App(): JSX.Element {
           title="B"
           accentColor="#f77f00"
           engine={deckBEngine}
-          otherDeckBpm={deckAEngine.effectiveBpm}
-          onSync={() => { void deckBEngine.syncToTargetBpm(deckAEngine.effectiveBpm) }}
         />
       </main>
 
